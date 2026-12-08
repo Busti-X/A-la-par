@@ -1,0 +1,55 @@
+name: Publicar A LA PAR en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Exportar juego Web
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Exportar Godot para Web
+        run: |
+          mkdir -p dist
+          godot --headless --path . --export-release Web dist/index.html
+
+      - name: Preparar sitio
+        run: |
+          mkdir -p site
+          cp -a dist/. site/
+          touch site/.nojekyll
+
+      - name: Subir artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publicar en GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Desplegar
+        id: deployment
+        uses: actions/deploy-pages@v4
